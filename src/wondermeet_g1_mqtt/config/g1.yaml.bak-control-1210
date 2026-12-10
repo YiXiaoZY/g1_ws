@@ -1,0 +1,30 @@
+wondermeet_g1_control:
+  ros__parameters:
+    device_number: G1-001
+
+    mqtt_host: 192.168.1.128
+    mqtt_port: 1883
+    topic_prefix: wondermeet/robot
+
+    # NX 上实际连接机器人 DDS 的网卡。
+    network_interface: eth0
+
+    # ===== 实机调试时主要修改下面三个参数 =====
+    forward_speed: 0.5   # 前后速度，单位 m/s
+    lateral_speed: 0.2   # 左右速度，单位 m/s
+    yaw_speed: 0.5       # 旋转速度，单位 rad/s
+    # =========================================
+
+    # 超过此时间没有收到新的 move 心跳，就自动 StopMove。
+    move_watchdog: 0.5
+
+    # 每条 SetVelocity 在机器人底层的有效时长。
+    velocity_duration: 0.25
+
+    # Unitree RPC 调用超时。
+    rpc_timeout: 1.0
+
+    # 空值表示使用：
+    # ~/.config/wondermeet/bridge_token
+    # 或 WONDERMEET_BRIDGE_TOKEN
+    token_file: ''

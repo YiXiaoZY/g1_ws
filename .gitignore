@@ -1,0 +1,6 @@
+build/
+install/
+log/
+*.log
+.g1_services.lock
+.publisher.lock

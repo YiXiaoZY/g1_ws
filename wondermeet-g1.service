@@ -1,0 +1,27 @@
+[Unit]
+Description=WonderMeet G1 MQTT and Control
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=unitree
+Group=unitree
+WorkingDirectory=/home/unitree/wondermeet_mqtt_ws
+
+Environment=HOME=/home/unitree
+Environment=UNITREE_ROS_SETUP=/home/unitree/unitree_ros2/setup.sh
+Environment=UNITREE_SDK2_ROOT=/home/unitree/unitree_sdk2-main
+
+ExecStart=/home/unitree/wondermeet_mqtt_ws/start.sh
+
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=20
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

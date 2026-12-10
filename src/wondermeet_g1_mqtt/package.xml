@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>wondermeet_g1_mqtt</name>
+  <version>0.2.0</version>
+  <description>Read-only G1 ROS2 telemetry to signed WonderMeet MQTT.</description>
+  <maintainer email="dev@wondermeet.local">WonderMeet</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>unitree_hg</depend>
+  <depend>libmosquitto-dev</depend>
+  <depend>nlohmann-json3-dev</depend>
+  <depend>openssl</depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

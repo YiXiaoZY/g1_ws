@@ -1,0 +1,17 @@
+wondermeet_g1_mqtt:
+  ros__parameters:
+    device_number: G1-001
+    mqtt_host: 192.168.1.128
+    mqtt_port: 1883
+    topic_prefix: wondermeet/robot
+    lowstate_topic: /lowstate
+    bms_topic: /lf/bmsstate
+    sportstate_topic: /sportmodestate
+    selftest_topic: /selftest
+    battery_alarm_topic: /lf/battery_alarm
+    mainboard_topic: /lf/mainboardstate
+    publish_period: 1.0
+    lowstate_timeout: 3.0
+    bms_timeout: 10.0
+    # Empty uses ~/.config/wondermeet/bridge_token or WONDERMEET_BRIDGE_TOKEN.
+    token_file: ''
