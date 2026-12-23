@@ -1,91 +1,93 @@
-# g1_ws：宇树 G1 机器人端接入工作空间
+# g1_ws: robot-side workspace for the Unitree G1
 
-把宇树 G1 人形机器人接入 [WonderMeet](https://github.com/YiXiaoZY/wondermeet) 总控平台的机器人端 ROS2 工作空间：
-**向上**以 MQTT 上报带签名的遥测，**向下**通过 Unitree SDK2 执行平台下发的运动和状态指令。
+English | [简体中文](README.zh-CN.md)
 
-- 环境：ROS2 Humble · C++17 · Unitree SDK2 · Mosquitto · OpenSSL
-- 同一份源码可在平台电脑（x86_64）和 G1 机载电脑（aarch64）上编译运行
+Robot-side ROS2 workspace that connects the Unitree G1 humanoid robot to the [WonderMeet](https://github.com/YiXiaoZY/wondermeet) control platform.
+**Upstream**, it reports signed telemetry over MQTT. **Downstream**, it executes motion and state commands from the platform through Unitree SDK2.
 
-## 系统结构
+- Environment: ROS2 Humble · C++17 · Unitree SDK2 · Mosquitto · OpenSSL
+- The same source builds and runs on both the platform computer (x86_64) and the G1 onboard computer (aarch64)
+
+## Architecture
 
 ```text
-                         MQTT（HMAC-SHA256 签名）
-  WonderMeet 平台  <───────────────────────────────>  G1 机载电脑
+                         MQTT (HMAC-SHA256 signed)
+  WonderMeet platform  <───────────────────────────>  G1 onboard computer
                                                      │
-   wondermeet/robot/<编号>/state     <── g1_mqtt_node <── /lowstate、/lf/bmsstate、/sportmodestate
-   wondermeet/robot/<编号>/control   ──> g1_control_node ──> Unitree SDK2 LocoClient ──> G1
-   wondermeet/robot/<编号>/control/ack <──┘
+   wondermeet/robot/<number>/state     <── g1_mqtt_node <── /lowstate, /lf/bmsstate, /sportmodestate
+   wondermeet/robot/<number>/control   ──> g1_control_node ──> Unitree SDK2 LocoClient ──> G1
+   wondermeet/robot/<number>/control/ack <──┘
 ```
 
-## 功能包
+## Packages
 
-| 包 | 作用 |
+| Package | Purpose |
 |---|---|
-| `wondermeet_g1_mqtt` | `g1_mqtt_node`：订阅 G1 的 LowState、电池（BMS）、运动状态，每秒上报一次签名遥测；数据过期时停止上报或将电量置空。`mqtt_receiver_node`：平台侧接收器，把签名消息交给平台后端校验入库 |
-| `wondermeet_g1_control` | 控制节点：接收平台指令，调用 SDK2 执行 `move`（前后、左右、旋转）、`state`（阻尼、站起、蹲起、零力矩）、`stop` |
-| `unitree_hg` | 宇树官方消息包的兼容覆盖层，仅新增官方文档定义的 `SportModeState.msg`，不改动厂商原有消息 |
+| `wondermeet_g1_mqtt` | `g1_mqtt_node`: subscribes to the G1's LowState, battery (BMS) and motion state, and publishes signed telemetry once per second. When data is stale, it stops reporting or sets the battery level to null. `mqtt_receiver_node`: platform-side receiver that passes signed messages to the backend for verification and storage |
+| `wondermeet_g1_control` | Control node: receives platform commands and calls SDK2 to execute `move` (forward / backward, left / right, rotate), `state` (damping, stand up, squat, zero torque) and `stop` |
+| `unitree_hg` | Compatibility overlay for Unitree's official message package. It only adds `SportModeState.msg` as defined in the official documentation and does not change the vendor's existing messages |
 
-## 控制通道的安全设计
+## Control channel safety
 
-控制节点直接驱动真实机器人，因此做了多层保护：
+The control node drives a real robot directly, so it has several layers of protection:
 
-- **签名校验**：每条指令都校验 HMAC-SHA256 签名，密钥不在网络上传输
-- **会话与序列号**：指令必须带 `session_id` 和递增的 `sequence`，过期或重放的指令直接拒绝（`stale_sequence`）
-- **运动看门狗**：超过 `move_watchdog`（默认 0.5 秒）没收到新的 move 心跳，自动 `StopMove`
-- **断线急停**：MQTT 连接断开时立即执行急停
-- **stop 优先**：stop 指令可以打断队列中的其他动作；切换状态前先执行一次停止
-- **每条指令都有回执**：结果发布到 `.../control/ack`，平台可以看到成功、失败和失败原因
-- **参数校验**：速度必须为正，看门狗时间限制在 0.2–2.0 秒，非法配置直接拒绝启动
+- **Signature check**: every command is verified with HMAC-SHA256; the key is never sent over the network
+- **Session and sequence number**: commands must carry a `session_id` and an increasing `sequence`; expired or replayed commands are rejected (`stale_sequence`)
+- **Motion watchdog**: if no new move heartbeat arrives within `move_watchdog` (0.5 s by default), `StopMove` is called automatically
+- **Emergency stop on disconnect**: an emergency stop is executed as soon as the MQTT connection drops
+- **stop has priority**: stop can interrupt other queued actions, and a stop is always executed before a state change
+- **Every command is acknowledged**: results are published to `.../control/ack`, so the platform sees success, failure and the reason for failure
+- **Parameter validation**: speeds must be positive and the watchdog must be between 0.2 and 2.0 s; the node refuses to start with invalid settings
 
-## 编译
+## Build
 
-依赖：`libmosquitto-dev`、`nlohmann-json3-dev`、`libssl-dev`，以及已安装的 `unitree_ros2` 和 `unitree_sdk2`。
+Dependencies: `libmosquitto-dev`, `nlohmann-json3-dev`, `libssl-dev`, plus installed copies of `unitree_ros2` and `unitree_sdk2`.
 
 ```bash
-bash build.sh        # 默认读取 ~/unitree_ros2/setup.sh，可用 UNITREE_ROS_SETUP 指定
+bash build.sh        # reads ~/unitree_ros2/setup.sh by default; override with UNITREE_ROS_SETUP
 source install/setup.bash
 ```
 
-## 运行
+## Run
 
-先准备共享密钥（与平台后端一致，至少 32 个字符，**不要提交到仓库**）：
+First prepare the shared key (it must match the platform backend, be at least 32 characters long, and **never be committed to the repository**):
 
 ```bash
 mkdir -p ~/.config/wondermeet
-# 把密钥写入下面这个文件，或者导出环境变量 WONDERMEET_BRIDGE_TOKEN
+# Write the key to the file below, or export the environment variable WONDERMEET_BRIDGE_TOKEN
 chmod 600 ~/.config/wondermeet/bridge_token
 ```
 
-然后按需修改 `src/*/config/g1.yaml` 里的设备编号、MQTT 地址、网卡和速度参数，再启动：
+Then adjust the device number, MQTT address, network interface and speed parameters in `src/*/config/g1.yaml` as needed, and start:
 
 ```bash
-bash start.sh        # 同时启动遥测和控制；任意一个退出时整体停止，并带单实例锁
+bash start.sh        # starts telemetry and control together; if either exits, both stop. Uses a single-instance lock
 ```
 
-### 开机自启（systemd）
+### Start on boot (systemd)
 
 ```bash
 sudo cp wondermeet-g1.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now wondermeet-g1
-journalctl -u wondermeet-g1 -f      # 查看日志
+journalctl -u wondermeet-g1 -f      # view logs
 ```
 
-服务异常退出后会在 5 秒后自动重启。
+The service restarts automatically 5 seconds after an abnormal exit.
 
-## 主要参数（`wondermeet_g1_control/config/g1.yaml`）
+## Main parameters (`wondermeet_g1_control/config/g1.yaml`)
 
-| 参数 | 默认值 | 说明 |
+| Parameter | Default | Description |
 |---|---|---|
-| `device_number` | `G1-001` | 必须与平台登记的设备编号一致 |
-| `network_interface` | `eth0` | 机载电脑连接机器人 DDS 的网卡 |
-| `forward_speed` / `lateral_speed` / `yaw_speed` | 0.5 / 0.2 / 0.5 | 前后、左右（m/s）和旋转（rad/s）速度 |
-| `move_watchdog` | 0.5 s | 超时没有心跳就自动停止 |
-| `velocity_duration` | 0.25 s | 每条速度指令在底层的有效时长 |
-| `rpc_timeout` | 1.0 s | SDK RPC 调用超时 |
+| `device_number` | `G1-001` | Must match the device number registered on the platform |
+| `network_interface` | `eth0` | Network interface that connects the onboard computer to the robot's DDS |
+| `forward_speed` / `lateral_speed` / `yaw_speed` | 0.5 / 0.2 / 0.5 | Forward / backward and lateral speed (m/s), and rotation speed (rad/s) |
+| `move_watchdog` | 0.5 s | Stops automatically when no heartbeat arrives in time |
+| `velocity_duration` | 0.25 s | How long each velocity command stays valid at the low level |
+| `rpc_timeout` | 1.0 s | SDK RPC call timeout |
 
-## 注意
+## Caution
 
-- 首次上机调试时请保证周围无人，物理急停在手边
-- 每台机器人需要独立的 DDS 状态源；不要订阅类型有歧义的 `/lf/sportmodestate`
-- 升级宇树消息包时，先逐个比对消息定义，不要直接覆盖 `unitree_hg`
+- For the first run on a real robot, keep people clear of the area and the physical emergency stop within reach
+- Each robot needs its own DDS state source; do not subscribe to `/lf/sportmodestate`, whose type is ambiguous
+- When upgrading Unitree's message package, compare the message definitions one by one first; do not simply overwrite `unitree_hg`
